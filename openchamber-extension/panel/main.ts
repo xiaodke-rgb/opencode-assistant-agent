@@ -34,7 +34,8 @@ const CONFIG_PATH = '~/.local/share/opencode/plugin-data/scout/scout.json';
 const COUNTS_PATH = '~/.local/share/opencode/plugin-data/scout/scout-counts.json';
 /** 增强提示卡插件每日刷新的模型目录，只读复用，避免 scout 自己再生成一份。 */
 const MODELS_PATH = '~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json';
-/** 下拉建议值：SDK 没有 agent 列表接口，这里给常用名，其余手填。 */
+/** agent 定义目录：每个 `<name>.md` 就是一个 agent；读不到时退回下面的常用名。 */
+const AGENTS_DIR = '~/.config/opencode/agents';
 const AGENT_SUGGESTIONS = ['plan', 'build', 'general', 'stock', 'explore', 'chat', 'scout', 'explore*'];
 const POLL_MS = 5000;
 
@@ -214,6 +215,7 @@ let tfModels: TextFieldHandle | null = null;
 let selModel: SelectHandle | null = null;
 let tfAgents: TextFieldHandle | null = null;
 let selAgent: SelectHandle | null = null;
+let agentRefreshBtn: ButtonHandle | null = null;
 let agentChipsEl: HTMLElement | null = null;
 let modelRefreshBtn: ButtonHandle | null = null;
 let modelChipsEl: HTMLElement | null = null;
@@ -222,6 +224,8 @@ let modelChipsEl: HTMLElement | null = null;
 type ModelEntry = { id: string; name?: string; providerName?: string };
 let modelCatalog: ModelEntry[] = [];
 let catalogLoaded = false;
+let agentCatalog: string[] = [...AGENT_SUGGESTIONS];
+let agentCatalogLoaded = false;
 
 function setBanner(tone: 'info' | 'warning' | 'error', title: string, body: string): void {
   const key = `${tone}|${title}|${body}`;
@@ -396,6 +400,44 @@ async function refreshModelCatalog(): Promise<void> {
   }
 }
 
+/** 读 ~/.config/opencode/agents 下的 .md 文件名作为 agent 选项，并与常用名合并去重。 */
+async function loadAgentCatalog(force = false): Promise<void> {
+  if (agentCatalogLoaded && !force) return;
+  agentCatalogLoaded = true;
+  const out: string[] = [];
+  try {
+    const res = await host.listDir(AGENTS_DIR);
+    const names = (res.entries ?? [])
+      .filter((e) => e.kind === 'file' && e.name.toLowerCase().endsWith('.md'))
+      .map((e) => e.name.slice(0, -3).trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b));
+    for (const n of names) if (!out.includes(n)) out.push(n);
+  } catch {
+    // 目录不存在或无权限：只用常用名兜底
+  }
+  for (const n of AGENT_SUGGESTIONS) if (!out.includes(n)) out.push(n);
+  agentCatalog = out;
+  applyAgentOptions();
+}
+
+function applyAgentOptions(): void {
+  selAgent?.update({
+    options: agentCatalog.map((a) => ({ id: a, label: a })),
+    placeholder: `选择 agent（${agentCatalog.length}）`,
+  });
+  agentRefreshBtn?.update({ label: '刷新' });
+}
+
+async function refreshAgentCatalog(): Promise<void> {
+  agentRefreshBtn?.update({ loading: true });
+  try {
+    await loadAgentCatalog(true);
+  } finally {
+    agentRefreshBtn?.update({ loading: false });
+  }
+}
+
 function buildSandboxSettings(wrap: HTMLElement): void {
   swEnabled = mountSwitch(wrap, {
     label: '总开关',
@@ -515,8 +557,8 @@ function buildQuotaSettings(wrap: HTMLElement): void {
   selAgent = mountSelect(agentRow, {
     label: '',
     value: null,
-    options: AGENT_SUGGESTIONS.map((a) => ({ id: a, label: a })),
-    placeholder: '选择 agent',
+    options: agentCatalog.map((a) => ({ id: a, label: a })),
+    placeholder: `选择 agent（${agentCatalog.length}）`,
     searchable: true,
     searchPlaceholder: '搜索 agent 名称',
     disabled: false,
@@ -528,6 +570,11 @@ function buildQuotaSettings(wrap: HTMLElement): void {
       selAgent?.update({ value: null });
       markDirty();
     },
+  });
+  agentRefreshBtn = mountButton(agentRow, {
+    label: '刷新',
+    variant: 'outline',
+    onClick: () => void refreshAgentCatalog(),
   });
   agentChipsEl = el('div', 'model-chips');
   wrap.append(agentChipsEl);
@@ -874,6 +921,7 @@ host.onReady((ctx) => {
   buildDom();
   attachSession(ctx.session?.id ?? null, ctx.session?.title ?? null);
   void loadModelCatalog();
+  void loadAgentCatalog();
   void poll();
 });
 

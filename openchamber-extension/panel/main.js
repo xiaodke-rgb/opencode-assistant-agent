@@ -2246,6 +2246,7 @@ ${GUEST_UI_LOOK_CSS}`;
   var CONFIG_PATH = "~/.local/share/opencode/plugin-data/scout/scout.json";
   var COUNTS_PATH = "~/.local/share/opencode/plugin-data/scout/scout-counts.json";
   var MODELS_PATH = "~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json";
+  var AGENTS_DIR = "~/.config/opencode/agents";
   var AGENT_SUGGESTIONS = ["plan", "build", "general", "stock", "explore", "chat", "scout", "explore*"];
   var POLL_MS = 5e3;
   var DEFAULT_CONFIG = {
@@ -2354,11 +2355,14 @@ ${GUEST_UI_LOOK_CSS}`;
   var selModel = null;
   var tfAgents = null;
   var selAgent = null;
+  var agentRefreshBtn = null;
   var agentChipsEl = null;
   var modelRefreshBtn = null;
   var modelChipsEl = null;
   var modelCatalog = [];
   var catalogLoaded = false;
+  var agentCatalog = [...AGENT_SUGGESTIONS];
+  var agentCatalogLoaded = false;
   function setBanner(tone2, title, body) {
     const key = `${tone2}|${title}|${body}`;
     if (bannerHandle && bannerText === key) return;
@@ -2511,6 +2515,35 @@ ${GUEST_UI_LOOK_CSS}`;
       modelRefreshBtn?.update({ loading: false });
     }
   }
+  async function loadAgentCatalog(force = false) {
+    if (agentCatalogLoaded && !force) return;
+    agentCatalogLoaded = true;
+    const out = [];
+    try {
+      const res = await host.listDir(AGENTS_DIR);
+      const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3).trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      for (const n of names) if (!out.includes(n)) out.push(n);
+    } catch {
+    }
+    for (const n of AGENT_SUGGESTIONS) if (!out.includes(n)) out.push(n);
+    agentCatalog = out;
+    applyAgentOptions();
+  }
+  function applyAgentOptions() {
+    selAgent?.update({
+      options: agentCatalog.map((a) => ({ id: a, label: a })),
+      placeholder: `\u9009\u62E9 agent\uFF08${agentCatalog.length}\uFF09`
+    });
+    agentRefreshBtn?.update({ label: "\u5237\u65B0" });
+  }
+  async function refreshAgentCatalog() {
+    agentRefreshBtn?.update({ loading: true });
+    try {
+      await loadAgentCatalog(true);
+    } finally {
+      agentRefreshBtn?.update({ loading: false });
+    }
+  }
   function buildSandboxSettings(wrap) {
     swEnabled = mountSwitch(wrap, {
       label: "\u603B\u5F00\u5173",
@@ -2623,8 +2656,8 @@ ${GUEST_UI_LOOK_CSS}`;
     selAgent = mountSelect(agentRow, {
       label: "",
       value: null,
-      options: AGENT_SUGGESTIONS.map((a) => ({ id: a, label: a })),
-      placeholder: "\u9009\u62E9 agent",
+      options: agentCatalog.map((a) => ({ id: a, label: a })),
+      placeholder: `\u9009\u62E9 agent\uFF08${agentCatalog.length}\uFF09`,
       searchable: true,
       searchPlaceholder: "\u641C\u7D22 agent \u540D\u79F0",
       disabled: false,
@@ -2636,6 +2669,11 @@ ${GUEST_UI_LOOK_CSS}`;
         selAgent?.update({ value: null });
         markDirty();
       }
+    });
+    agentRefreshBtn = mountButton(agentRow, {
+      label: "\u5237\u65B0",
+      variant: "outline",
+      onClick: () => void refreshAgentCatalog()
     });
     agentChipsEl = el2("div", "model-chips");
     wrap.append(agentChipsEl);
@@ -2925,6 +2963,7 @@ ${GUEST_UI_LOOK_CSS}`;
     buildDom();
     attachSession(ctx.session?.id ?? null, ctx.session?.title ?? null);
     void loadModelCatalog();
+    void loadAgentCatalog();
     void poll();
   });
   host.onSession((snapshot) => {
