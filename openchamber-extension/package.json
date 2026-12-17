@@ -25,7 +25,8 @@
         "entry": "panel/index.html"
       },
       "capabilities": [
-        "sessions"
+        "sessions",
+        "files"
       ],
       "filesystem": [
         "~/.local/share/opencode/plugin-data/scout/scout.json",

@@ -2535,11 +2535,13 @@ ${GUEST_UI_LOOK_CSS}`;
       }
     } catch {
     }
-    try {
-      const res = await host.listDir(AGENTS_DIR);
-      const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3)).sort((a, b) => a.localeCompare(b));
-      for (const n of names) add(n);
-    } catch {
+    for (const dir of [AGENTS_DIR, ".opencode/agents", ".opencode/agent"]) {
+      try {
+        const res = await host.listDir(dir);
+        const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3)).sort((a, b) => a.localeCompare(b));
+        for (const n of names) add(n);
+      } catch {
+      }
     }
     for (const n of AGENT_SUGGESTIONS) add(n);
     agentCatalog = out;
