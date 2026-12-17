@@ -422,7 +422,18 @@ async function loadAgentCatalog(force = false): Promise<void> {
   } catch {
     // 配置读不到就跳过
   }
-  for (const dir of [AGENTS_DIR, '.opencode/agents', '.opencode/agent']) {
+  const dirs: string[] = [AGENTS_DIR, '.opencode/agents', '.opencode/agent'];
+  // 项目级 agent：/data/opencode 下各项目的 .opencode/agents（或 agent）目录，不依赖面板当前打开的是哪个项目。
+  try {
+    const roots = await host.listDir('/data/opencode');
+    for (const e of roots.entries ?? []) {
+      if (e.kind !== 'directory' || e.name.startsWith('.')) continue;
+      dirs.push(`/data/opencode/${e.name}/.opencode/agents`, `/data/opencode/${e.name}/.opencode/agent`);
+    }
+  } catch {
+    // 根目录读不到就只扫描全局与当前项目
+  }
+  for (const dir of dirs) {
     try {
       const res = await host.listDir(dir);
       const names = (res.entries ?? [])

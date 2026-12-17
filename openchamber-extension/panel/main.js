@@ -2535,7 +2535,16 @@ ${GUEST_UI_LOOK_CSS}`;
       }
     } catch {
     }
-    for (const dir of [AGENTS_DIR, ".opencode/agents", ".opencode/agent"]) {
+    const dirs = [AGENTS_DIR, ".opencode/agents", ".opencode/agent"];
+    try {
+      const roots = await host.listDir("/data/opencode");
+      for (const e of roots.entries ?? []) {
+        if (e.kind !== "directory" || e.name.startsWith(".")) continue;
+        dirs.push(`/data/opencode/${e.name}/.opencode/agents`, `/data/opencode/${e.name}/.opencode/agent`);
+      }
+    } catch {
+    }
+    for (const dir of dirs) {
       try {
         const res = await host.listDir(dir);
         const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3)).sort((a, b) => a.localeCompare(b));

@@ -34,7 +34,12 @@
         "~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json",
         "~/.config/opencode/agents",
         "~/.config/opencode/agents/*.md",
-        "~/.config/opencode/opencode.json"
+        "~/.config/opencode/opencode.json",
+        "/data/opencode",
+        "/data/opencode/*/.opencode/agents",
+        "/data/opencode/*/.opencode/agents/*.md",
+        "/data/opencode/*/.opencode/agent",
+        "/data/opencode/*/.opencode/agent/*.md"
       ],
       "attach": false
     }
