@@ -2247,6 +2247,7 @@ ${GUEST_UI_LOOK_CSS}`;
   var COUNTS_PATH = "~/.local/share/opencode/plugin-data/scout/scout-counts.json";
   var MODELS_PATH = "~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json";
   var AGENTS_DIR = "~/.config/opencode/agents";
+  var OPENCODE_CONFIG = "~/.config/opencode/opencode.json";
   var AGENT_SUGGESTIONS = ["plan", "build", "general", "stock", "explore", "chat", "scout", "explore*"];
   var POLL_MS = 5e3;
   var DEFAULT_CONFIG = {
@@ -2519,13 +2520,28 @@ ${GUEST_UI_LOOK_CSS}`;
     if (agentCatalogLoaded && !force) return;
     agentCatalogLoaded = true;
     const out = [];
+    const add = (n) => {
+      const name = n.trim();
+      if (name && !out.includes(name)) out.push(name);
+    };
     try {
-      const res = await host.listDir(AGENTS_DIR);
-      const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3).trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
-      for (const n of names) if (!out.includes(n)) out.push(n);
+      const res = await host.readFile(OPENCODE_CONFIG);
+      const j = JSON.parse(res.content);
+      for (const key of ["agents", "agent"]) {
+        const map = j?.[key];
+        if (map && typeof map === "object" && !Array.isArray(map)) {
+          for (const name of Object.keys(map)) add(name);
+        }
+      }
     } catch {
     }
-    for (const n of AGENT_SUGGESTIONS) if (!out.includes(n)) out.push(n);
+    try {
+      const res = await host.listDir(AGENTS_DIR);
+      const names = (res.entries ?? []).filter((e) => e.kind === "file" && e.name.toLowerCase().endsWith(".md")).map((e) => e.name.slice(0, -3)).sort((a, b) => a.localeCompare(b));
+      for (const n of names) add(n);
+    } catch {
+    }
+    for (const n of AGENT_SUGGESTIONS) add(n);
     agentCatalog = out;
     applyAgentOptions();
   }

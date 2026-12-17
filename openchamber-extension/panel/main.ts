@@ -34,8 +34,9 @@ const CONFIG_PATH = '~/.local/share/opencode/plugin-data/scout/scout.json';
 const COUNTS_PATH = '~/.local/share/opencode/plugin-data/scout/scout-counts.json';
 /** 增强提示卡插件每日刷新的模型目录，只读复用，避免 scout 自己再生成一份。 */
 const MODELS_PATH = '~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json';
-/** agent 定义目录：每个 `<name>.md` 就是一个 agent；读不到时退回下面的常用名。 */
+/** agent 定义来源：`agents/` 目录下的 `.md`，以及 opencode.json 里 `agents`（或 `agent`）的对象键。 */
 const AGENTS_DIR = '~/.config/opencode/agents';
+const OPENCODE_CONFIG = '~/.config/opencode/opencode.json';
 const AGENT_SUGGESTIONS = ['plan', 'build', 'general', 'stock', 'explore', 'chat', 'scout', 'explore*'];
 const POLL_MS = 5000;
 
@@ -405,18 +406,33 @@ async function loadAgentCatalog(force = false): Promise<void> {
   if (agentCatalogLoaded && !force) return;
   agentCatalogLoaded = true;
   const out: string[] = [];
+  const add = (n: string): void => {
+    const name = n.trim();
+    if (name && !out.includes(name)) out.push(name);
+  };
+  try {
+    const res = await host.readFile(OPENCODE_CONFIG);
+    const j = JSON.parse(res.content) as Record<string, unknown>;
+    for (const key of ['agents', 'agent']) {
+      const map = j?.[key];
+      if (map && typeof map === 'object' && !Array.isArray(map)) {
+        for (const name of Object.keys(map as Record<string, unknown>)) add(name);
+      }
+    }
+  } catch {
+    // 配置读不到就跳过
+  }
   try {
     const res = await host.listDir(AGENTS_DIR);
     const names = (res.entries ?? [])
       .filter((e) => e.kind === 'file' && e.name.toLowerCase().endsWith('.md'))
-      .map((e) => e.name.slice(0, -3).trim())
-      .filter(Boolean)
+      .map((e) => e.name.slice(0, -3))
       .sort((a, b) => a.localeCompare(b));
-    for (const n of names) if (!out.includes(n)) out.push(n);
+    for (const n of names) add(n);
   } catch {
-    // 目录不存在或无权限：只用常用名兜底
+    // 目录不存在或无权限就跳过
   }
-  for (const n of AGENT_SUGGESTIONS) if (!out.includes(n)) out.push(n);
+  for (const n of AGENT_SUGGESTIONS) add(n);
   agentCatalog = out;
   applyAgentOptions();
 }

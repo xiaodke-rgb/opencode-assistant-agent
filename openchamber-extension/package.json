@@ -32,7 +32,8 @@
         "~/.local/share/opencode/plugin-data/scout/scout-counts.json",
         "~/.local/share/opencode/plugin-data/enhanced-prompt-card/models.json",
         "~/.config/opencode/agents",
-        "~/.config/opencode/agents/*.md"
+        "~/.config/opencode/agents/*.md",
+        "~/.config/opencode/opencode.json"
       ],
       "attach": false
     }
